@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="16dp"
+    android:background="#121212">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Cloud Build &amp; Auto-Install"
+        android:textColor="#FFFFFF"
+        android:textSize="20sp"
+        android:textStyle="bold"
+        android:layout_marginBottom="12dp" />
+
+    <EditText
+        android:id="@+id/etRepo"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="owner/repo (e.g. lunageralddlsjbc-prog/Android-Adie-2.0)"
+        android:textColor="#FFFFFF"
+        android:textColorHint="#888888"
+        android:layout_marginBottom="8dp" />
+
+    <EditText
+        android:id="@+id/etToken"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="GitHub Token (required to download APK artifact)"
+        android:inputType="textPassword"
+        android:textColor="#FFFFFF"
+        android:textColorHint="#888888"
+        android:layout_marginBottom="12dp" />
+
+    <Button
+        android:id="@+id/btnCheckStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Check Latest Build"
+        android:layout_marginBottom="8dp" />
+
+    <Button
+        android:id="@+id/btnDownloadInstall"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Download &amp; Install Latest APK"
+        android:layout_marginBottom="12dp" />
+
+    <TextView
+        android:id="@+id/tvBuildStatus"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:text="Enter repo and tap Check Latest Build."
+        android:textColor="#CCCCCC"
+        android:textSize="14sp" />
+</LinearLayout>

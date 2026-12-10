@@ -1,7 +1,11 @@
 package com.luna.adie
 
+import android.content.ContentValues
 import android.content.Context
 import android.content.res.AssetManager
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import java.io.File
 import java.io.FileOutputStream
 import java.util.zip.ZipEntry
@@ -60,6 +64,21 @@ object ProjectManager {
             }
         }
         return zipFile
+    }
+
+    fun saveZipToDownloads(context: Context, zipFile: File): String? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        val values = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, zipFile.name)
+            put(MediaStore.Downloads.MIME_TYPE, "application/zip")
+            put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/AdieProjects")
+        }
+        val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            ?: return null
+        context.contentResolver.openOutputStream(uri)?.use { out ->
+            zipFile.inputStream().use { it.copyTo(out) }
+        }
+        return "Download/AdieProjects/${zipFile.name}"
     }
 
     private fun uniqueDir(context: Context, baseName: String): File {

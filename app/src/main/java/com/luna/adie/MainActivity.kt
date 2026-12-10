@@ -41,10 +41,19 @@ class MainActivity : AppCompatActivity() {
             showCreateDialog()
         }
 
+        findViewById<Button>(R.id.btnCloudBuild).setOnClickListener {
+            startActivity(Intent(this, GitHubBuildActivity::class.java))
+        }
+
         findViewById<Button>(R.id.btnInstallApk).setOnClickListener {
             pickApkLauncher.launch(arrayOf("application/vnd.android.package-archive"))
         }
 
+        refreshProjects()
+    }
+
+    override fun onResume() {
+        super.onResume()
         refreshProjects()
     }
 
@@ -95,7 +104,7 @@ class MainActivity : AppCompatActivity() {
             val dir = items[position]
             val count = ProjectManager.listEditableFiles(dir).size
             holder.tvName.text = dir.name
-            holder.tvInfo.text = "$count files • Ready for Media3 + AI"
+            holder.tvInfo.text = "$count files • Media3 + ML Kit AI Editor"
 
             holder.btnOpen.setOnClickListener {
                 startActivity(Intent(this@MainActivity, EditorActivity::class.java).apply {
@@ -111,13 +120,18 @@ class MainActivity : AppCompatActivity() {
 
             holder.btnZip.setOnClickListener {
                 val zip = ProjectManager.exportProjectZip(this@MainActivity, dir)
-                val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.provider", zip)
-                val share = Intent(Intent.ACTION_SEND).apply {
-                    type = "application/zip"
-                    putExtra(Intent.EXTRA_STREAM, uri)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val savedPath = ProjectManager.saveZipToDownloads(this@MainActivity, zip)
+                if (savedPath != null) {
+                    Toast.makeText(this@MainActivity, "Saved to $savedPath", Toast.LENGTH_LONG).show()
+                } else {
+                    val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.provider", zip)
+                    val share = Intent(Intent.ACTION_SEND).apply {
+                        type = "application/zip"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivity(Intent.createChooser(share, "Export ${dir.name}.zip"))
                 }
-                startActivity(Intent.createChooser(share, "Export ${dir.name}.zip"))
             }
 
             holder.btnDelete.setOnClickListener {

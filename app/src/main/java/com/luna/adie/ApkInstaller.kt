@@ -11,6 +11,14 @@ import java.io.FileOutputStream
 
 object ApkInstaller {
     fun installFromUri(context: Context, uri: Uri) {
+        val outFile = File(context.cacheDir, "install_target.apk")
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            FileOutputStream(outFile).use { output -> input.copyTo(output) }
+        }
+        installApkFile(context, outFile)
+    }
+
+    fun installApkFile(context: Context, apkFile: File) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             !context.packageManager.canRequestPackageInstalls()
         ) {
@@ -22,15 +30,10 @@ object ApkInstaller {
             return
         }
 
-        val outFile = File(context.cacheDir, "install_target.apk")
-        context.contentResolver.openInputStream(uri)?.use { input ->
-            FileOutputStream(outFile).use { output -> input.copyTo(output) }
-        }
-
         val apkUri = FileProvider.getUriForFile(
             context,
             "${context.packageName}.provider",
-            outFile
+            apkFile
         )
 
         val installIntent = Intent(Intent.ACTION_VIEW).apply {

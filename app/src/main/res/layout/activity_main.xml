@@ -17,10 +17,17 @@
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Built-in AI Video Editor Kit • Easy Copy, Delete &amp; Install"
+        android:text="AI Video Editor Kit Inside • Easy Copy, Delete &amp; Install"
         android:textColor="#AAAAAA"
         android:textSize="13sp"
         android:layout_marginBottom="12dp" />
+
+    <Button
+        android:id="@+id/btnNewVideoProject"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="+ New AI Video Editor Project"
+        android:layout_marginBottom="8dp" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -29,17 +36,18 @@
         android:layout_marginBottom="12dp">
 
         <Button
-            android:id="@+id/btnNewVideoProject"
+            android:id="@+id/btnCloudBuild"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="+ New AI Video Editor"
+            android:text="Cloud Build"
             android:layout_marginEnd="6dp" />
 
         <Button
             android:id="@+id/btnInstallApk"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_weight="1"
             android:text="Install APK" />
     </LinearLayout>
 
