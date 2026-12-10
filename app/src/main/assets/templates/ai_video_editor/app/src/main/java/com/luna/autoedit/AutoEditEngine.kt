@@ -2,14 +2,19 @@ package com.luna.autoedit
 
 import android.content.ContentValues
 import android.content.Context
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.audio.SpeedProvider
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.BitmapOverlay
@@ -25,6 +30,7 @@ import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import com.google.common.collect.ImmutableList
 import java.io.File
@@ -38,10 +44,19 @@ class AutoEditEngine(private val context: Context) {
         segments: List<ClipSegment>,
         musicUri: Uri?,
         style: EditStyle,
+        verticalTikTok: Boolean,
         outputPath: String,
+        onProgress: (Int) -> Unit,
         onDone: (String) -> Unit,
         onError: (String) -> Unit
     ) {
+        val useMusicTrack = musicUri != null
+        val allHaveAudio = !useMusicTrack && segments.all { hasAudioTrack(it.uri) }
+        val muteClips = useMusicTrack || !allHaveAudio
+
+        val outW = if (verticalTikTok) 720 else 1280
+        val outH = if (verticalTikTok) 1280 else 720
+
         val editedItems = segments.mapIndexed { index, seg ->
             val clipped = MediaItem.Builder().setUri(seg.uri)
                 .setClippingConfiguration(
@@ -49,7 +64,9 @@ class AutoEditEngine(private val context: Context) {
                         .setStartPositionMs(seg.startMs).setEndPositionMs(seg.endMs).build()
                 ).build()
 
-            val fx = mutableListOf<Effect>(Presentation.createForHeight(720))
+            val fx = mutableListOf<Effect>(
+                Presentation.createForWidthAndHeight(outW, outH, Presentation.LAYOUT_SCALE_TO_FIT)
+            )
             when (style) {
                 EditStyle.GAMING_MONTAGE -> {
                     fx.add(Contrast(0.18f))
@@ -62,14 +79,17 @@ class AutoEditEngine(private val context: Context) {
                 }
                 EditStyle.MLBB_TACTICAL -> {
                     fx.add(Contrast(0.10f))
-                    val bmp = TacticalOverlayFactory.createBadgeOverlay(seg.label, index)
+                    val bmp = TacticalOverlayFactory.createBadgeOverlay(seg.label, index, verticalTikTok)
                     val overlay = BitmapOverlay.createStaticBitmapOverlay(bmp, StaticOverlaySettings.Builder().build())
                     fx.add(OverlayEffect(ImmutableList.of(overlay)))
                 }
             }
 
-            val builder = EditedMediaItem.Builder(clipped).setEffects(Effects(emptyList(), fx))
-            if (style == EditStyle.VELOCITY_BEAT) {
+            val builder = EditedMediaItem.Builder(clipped)
+                .setRemoveAudio(muteClips)
+                .setEffects(Effects(emptyList(), fx))
+
+            if (style == EditStyle.VELOCITY_BEAT && muteClips) {
                 val spd = if (index % 2 == 0) 1.35f else 0.78f
                 builder.setSpeed(object : SpeedProvider {
                     override fun getSpeed(presentationTimeUs: Long) = spd
@@ -79,21 +99,63 @@ class AutoEditEngine(private val context: Context) {
             builder.build()
         }
 
-        val sequences = mutableListOf(EditedMediaItemSequence.withAudioAndVideoFrom(editedItems))
+        val videoSeq = if (muteClips) {
+            EditedMediaItemSequence.withVideoFrom(editedItems)
+        } else {
+            EditedMediaItemSequence.withAudioAndVideoFrom(editedItems)
+        }
+
+        val sequences = mutableListOf(videoSeq)
         if (musicUri != null) {
             val bg = EditedMediaItem.Builder(MediaItem.fromUri(musicUri)).build()
             sequences.add(EditedMediaItemSequence.withAudioFrom(listOf(bg)).buildUpon().setIsLooping(true).build())
         }
 
-        Transformer.Builder(context).addListener(object : Transformer.Listener {
-            override fun onCompleted(c: Composition, r: ExportResult) {
-                val gallery = saveToGallery(File(outputPath))
-                onDone(gallery ?: outputPath)
+        val handler = Handler(Looper.getMainLooper())
+        var active = true
+        val progressHolder = ProgressHolder()
+
+        val transformer = Transformer.Builder(context)
+            .setVideoMimeType(MimeTypes.VIDEO_H264)
+            .setAudioMimeType(MimeTypes.AUDIO_AAC)
+            .addListener(object : Transformer.Listener {
+                override fun onCompleted(c: Composition, r: ExportResult) {
+                    active = false
+                    val gallery = saveToGallery(File(outputPath))
+                    onDone(gallery ?: outputPath)
+                }
+                override fun onError(c: Composition, r: ExportResult, e: ExportException) {
+                    active = false
+                    onError(e.message ?: "Export failed")
+                }
+            }).build()
+
+        transformer.start(Composition.Builder(sequences).build(), outputPath)
+
+        handler.post(object : Runnable {
+            override fun run() {
+                if (!active) return
+                val state = transformer.getProgress(progressHolder)
+                if (state == Transformer.PROGRESS_STATE_AVAILABLE) {
+                    onProgress(progressHolder.progress)
+                }
+                handler.postDelayed(this, 250)
             }
-            override fun onError(c: Composition, r: ExportResult, e: ExportException) {
-                onError(e.message ?: "Export failed")
+        })
+    }
+
+    private fun hasAudioTrack(uri: Uri): Boolean {
+        val extractor = MediaExtractor()
+        return try {
+            extractor.setDataSource(context, uri, null)
+            (0 until extractor.trackCount).any {
+                (extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME) ?: "").startsWith("audio/")
             }
-        }).build().start(Composition.Builder(sequences).build(), outputPath)
+        } catch (_: Exception) {
+            false
+        } finally {
+            extractor.release()
+        }
     }
 
     private fun saveToGallery(mp4: File): String? {
