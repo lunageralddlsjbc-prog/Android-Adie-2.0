@@ -5,11 +5,11 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.zip.ZipInputStream
 
 class GitHubBuildActivity : AppCompatActivity() {
@@ -17,6 +17,7 @@ class GitHubBuildActivity : AppCompatActivity() {
     private lateinit var etRepo: EditText
     private lateinit var etToken: EditText
     private lateinit var tvStatus: TextView
+    private val client = OkHttpClient()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -74,10 +75,10 @@ class GitHubBuildActivity : AppCompatActivity() {
         val repo = etRepo.text.toString().trim()
         val token = etToken.text.toString().trim()
         if (token.isEmpty()) {
-            tvStatus.text = "Please paste a GitHub Personal Access Token (Actions: Read) to download artifacts."
+            tvStatus.text = "Please paste a GitHub Token to download artifacts."
             return
         }
-        tvStatus.text = "Fetching latest build artifact..."
+        tvStatus.text = "Fetching latest APK artifact..."
 
         Thread {
             try {
@@ -90,15 +91,35 @@ class GitHubBuildActivity : AppCompatActivity() {
                     return@Thread
                 }
                 val downloadUrl = artifacts.getJSONObject(0).getString("archive_download_url")
-                runOnUiThread { tvStatus.text = "Downloading APK ZIP..." }
+                runOnUiThread { tvStatus.text = "Downloading APK..." }
 
-                val apkFile = downloadAndUnzipApk(downloadUrl, token)
+                val req = Request.Builder().url(downloadUrl)
+                    .header("Accept", "application/vnd.github+json")
+                    .header("Authorization", "Bearer $token")
+                    .build()
+
+                val outApk = File(cacheDir, "cloud_build.apk")
+                var found = false
+                client.newCall(req).execute().use { res ->
+                    if (!res.isSuccessful) throw RuntimeException("HTTP ${res.code}")
+                    ZipInputStream(res.body!!.byteStream()).use { zis ->
+                        var entry = zis.nextEntry
+                        while (entry != null) {
+                            if (!entry.isDirectory && entry.name.endsWith(".apk")) {
+                                FileOutputStream(outApk).use { fos -> zis.copyTo(fos) }
+                                found = true
+                                break
+                            }
+                            entry = zis.nextEntry
+                        }
+                    }
+                }
                 runOnUiThread {
-                    if (apkFile != null) {
-                        tvStatus.text = "Installing ${apkFile.name}..."
-                        ApkInstaller.installApkFile(this, apkFile)
+                    if (found) {
+                        tvStatus.text = "Installing ${outApk.name}..."
+                        ApkInstaller.installApkFile(this, outApk)
                     } else {
-                        tvStatus.text = "Downloaded ZIP did not contain an .apk file."
+                        tvStatus.text = "No .apk found inside downloaded artifact."
                     }
                 }
             } catch (e: Exception) {
@@ -107,41 +128,13 @@ class GitHubBuildActivity : AppCompatActivity() {
         }.start()
     }
 
-    private fun httpGet(urlStr: String, token: String): String {
-        val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("User-Agent", "Android-Adie-2.0")
-            if (token.isNotEmpty()) setRequestProperty("Authorization", "Bearer $token")
+    private fun httpGet(url: String, token: String): String {
+        val builder = Request.Builder().url(url).header("Accept", "application/vnd.github+json")
+        if (token.isNotEmpty()) builder.header("Authorization", "Bearer $token")
+        client.newCall(builder.build()).execute().use { res ->
+            val body = res.body?.string().orEmpty()
+            if (!res.isSuccessful) throw RuntimeException("HTTP ${res.code}: $body")
+            return body
         }
-        val code = conn.responseCode
-        val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-        val body = stream.bufferedReader().readText()
-        if (code !in 200..299) throw RuntimeException("HTTP $code: $body")
-        return body
-    }
-
-    private fun downloadAndUnzipApk(apiUrl: String, token: String): File? {
-        val first = (URL(apiUrl).openConnection() as HttpURLConnection).apply {
-            instanceFollowRedirects = false
-            setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("User-Agent", "Android-Adie-2.0")
-            setRequestProperty("Authorization", "Bearer $token")
-        }
-        val location = first.getHeaderField("Location") ?: apiUrl
-        val downloadConn = URL(location).openConnection() as HttpURLConnection
-
-        val outApk = File(cacheDir, "cloud_build.apk")
-        ZipInputStream(downloadConn.inputStream).use { zis ->
-            var entry = zis.nextEntry
-            while (entry != null) {
-                if (!entry.isDirectory && entry.name.endsWith(".apk")) {
-                    FileOutputStream(outApk).use { fos -> zis.copyTo(fos) }
-                    return outApk
-                }
-                entry = zis.nextEntry
-            }
-        }
-        return null
     }
 }

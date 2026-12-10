@@ -18,7 +18,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="Files"
-            android:textSize="12sp"
+            android:textSize="11sp"
             android:layout_marginEnd="4dp" />
 
         <Button
@@ -26,15 +26,15 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="+File"
-            android:textSize="12sp"
+            android:textSize="11sp"
             android:layout_marginEnd="4dp" />
 
         <Button
             android:id="@+id/btnFileActions"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="More"
-            android:textSize="12sp"
+            android:text="Tools"
+            android:textSize="11sp"
             android:layout_marginEnd="4dp" />
 
         <Button
@@ -42,7 +42,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Save"
-            android:textSize="12sp" />
+            android:textSize="11sp" />
     </LinearLayout>
 
     <io.github.rosemoe.sora.widget.CodeEditor
@@ -50,4 +50,18 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1" />
+
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#1E1E1E"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/symbolBar"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:padding="4dp" />
+    </HorizontalScrollView>
 </LinearLayout>
